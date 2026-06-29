@@ -18,5 +18,5 @@ categories = ["os::unix-apis"]
 
 [dependencies]
 libc = "0.2"
-pidfd-util = { version = "0.1", git = "https://github.com/swick/pidfd-util-rs.git" }
+pidfd-util = { version = "0.1", git = "https://github.com/swick/pidfd-util-rs.git", default-features = false }
 thiserror = "2"

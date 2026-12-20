@@ -80,7 +80,7 @@ impl ListenFds {
     ///
     /// Call this early in `main()`, before any thread spawning occurs.
     pub unsafe fn new() -> Result<ListenFds, ListenFdsError> {
-        const LISTEN_FDS_START: usize = 3;
+        const LISTEN_FDS_START: RawFd = 3;
 
         let listen_pid = env::var("LISTEN_PID");
         let listen_pidfdid = env::var("LISTEN_PIDFDID");
@@ -126,16 +126,18 @@ impl ListenFds {
         }
 
         let listen_fds = listen_fds.map_err(|_| ListenFdsError::NoListenFds)?;
-        let listen_fds: usize = listen_fds
+        let listen_fds: u64 = listen_fds
             .trim()
             .parse()
             .map_err(ListenFdsError::BadListenFds)?;
-        if LISTEN_FDS_START + listen_fds > std::mem::size_of::<std::ffi::c_int>() {
-            return Err(ListenFdsError::OutOfRangeListenFds);
-        }
 
-        let fds: Vec<Option<OwnedFd>> = (0..listen_fds)
-            .map(|i| unsafe { Some(OwnedFd::from_raw_fd((LISTEN_FDS_START + i) as RawFd)) })
+        let end = RawFd::try_from(listen_fds)
+            .ok()
+            .and_then(|fds| fds.checked_add(LISTEN_FDS_START - 1))
+            .ok_or(ListenFdsError::OutOfRangeListenFds)?;
+
+        let fds: Vec<Option<OwnedFd>> = (LISTEN_FDS_START..=end)
+            .map(|fd| unsafe { Some(OwnedFd::from_raw_fd(fd)) })
             .collect();
         fds.iter()
             .flatten()
